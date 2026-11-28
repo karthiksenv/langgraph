@@ -272,7 +272,8 @@ def _validate_chat_history(
 
 
 @deprecated(
-    "create_react_agent has been moved to `langchain.agents`. Please update your import to `from langchain.agents import create_agent`.",
+    "Use LangChain v1's `create_agent` in place of `create_react_agent`. "
+    "Import it with `from langchain.agents import create_agent`.",
     category=LangGraphDeprecatedSinceV10,
 )
 def create_react_agent(
@@ -311,9 +312,9 @@ def create_react_agent(
     !!! warning
 
         This function is deprecated in favor of
-        [`create_agent`][langchain.agents.create_agent] from the `langchain`
-        package, which provides an equivalent agent factory with a flexible
-        middleware system. For migration guidance, see
+        [`create_agent`][langchain.agents.create_agent] from LangChain v1.
+        The returned graph supports token streaming with `stream_mode="messages"`.
+        For migration guidance, see
         [Migrating from LangGraph v0](https://docs.langchain.com/oss/python/migrate/langgraph-v1).
 
     Args:
