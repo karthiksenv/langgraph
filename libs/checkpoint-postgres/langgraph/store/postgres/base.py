@@ -515,7 +515,7 @@ class BasePostgresStore(Generic[C]):
                         FROM store
                         JOIN store_vectors sv ON store.prefix = sv.prefix AND store.key = sv.key
                         WHERE {ns_condition} {extra_filters} {search_expiry_clause}
-                        ORDER BY {score_operator} ASC
+                        ORDER BY neg_score ASC
                         LIMIT %s
                     """
 
@@ -540,7 +540,6 @@ class BasePostgresStore(Generic[C]):
                     PLACEHOLDER,
                     *ns_param,
                     *filter_params,
-                    PLACEHOLDER,
                     expanded_limit,
                     op.limit,
                     op.offset,
@@ -1455,8 +1454,12 @@ def get_distance_operator(store: Any) -> tuple[str, str]:
         # Final: "-(sv.embedding <#> %s::%s)"
         return "sv.embedding <#> %s::%s", "-(scored.neg_score)"
     else:  # cosine similarity
-        # Final:  "1 - (sv.embedding <=> %s::%s)"
-        return "sv.embedding <=> %s::%s", "1 - scored.neg_score"
+        # A zero vector has undefined cosine distance. Use distance 1 (similarity
+        # 0) before selecting candidates and choosing the best field per document.
+        return (
+            "COALESCE(NULLIF(sv.embedding <=> %s::%s, 'NaN'), 1)",
+            "1 - scored.neg_score",
+        )
 
 
 def _ensure_index_config(

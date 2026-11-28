@@ -612,6 +612,35 @@ def test_vector_store_initialization(
     assert vector_store.index_config["embed"] == fake_embeddings
 
 
+@pytest.mark.parametrize("vector_type", VECTOR_TYPES)
+def test_cosine_search_zero_vector(vector_type: str) -> None:
+    class SignedEmbeddings(Embeddings):
+        dims = 1
+
+        def embed_query(self, text: str) -> list[float]:
+            return [float(text)]
+
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            return [self.embed_query(text) for text in texts]
+
+    with _create_vector_store(
+        vector_type, "cosine", SignedEmbeddings(), text_fields=["text"]
+    ) as store:
+        ns = ("test",)
+        store.put(ns, "zero", {"text": "0"})
+        store.put(ns, "exact", {"text": "1"})
+        results = store.search(ns, query="1")
+        assert [(r.key, r.score) for r in results] == [("exact", 1.0), ("zero", 0.0)]
+
+        # The candidate limit must also rank zero ahead of negative similarities.
+        for i in range(6):
+            store.put(ns, f"opposite-{i}", {"text": "-1"})
+        assert [r.key for r in store.search(ns, query="1", limit=2)] == [
+            "exact",
+            "zero",
+        ]
+
+
 def test_vector_insert_with_auto_embedding(vector_store: PostgresStore) -> None:
     """Test inserting items that get auto-embedded."""
     docs = [
