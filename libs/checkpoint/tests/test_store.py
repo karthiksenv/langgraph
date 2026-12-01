@@ -1,7 +1,7 @@
 import asyncio
 import json
 from collections import UserDict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from types import MappingProxyType
 from typing import Any
@@ -791,6 +791,24 @@ def test_vector_store_initialization(fake_embeddings: CharacterEmbeddings) -> No
     assert store.index_config is not None
     assert store.index_config["dims"] == fake_embeddings.dims
     assert store.index_config["embed"] == fake_embeddings
+
+
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+@pytest.mark.parametrize(
+    "use_instance", [False, True], ids=["async-method", "instance"]
+)
+async def test_async_embedding_callable(use_instance: bool) -> None:
+    class Embedder:
+        async def __call__(self, texts: Sequence[str]) -> list[list[float]]:
+            return [[1.0] for _ in texts]
+
+    embedder = Embedder()
+    store = InMemoryStore(
+        index={"dims": 1, "embed": embedder if use_instance else embedder.__call__}
+    )
+    await store.aput(("docs",), "hello", {"text": "hello"})
+    (result,) = await store.asearch(("docs",), query="hello")
+    assert result.score == pytest.approx(1.0)
 
 
 def test_vector_insert_with_auto_embedding(
