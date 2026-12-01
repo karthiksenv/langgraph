@@ -1077,8 +1077,8 @@ class BaseStore(ABC):
             limit: Maximum number of items to return.
             offset: Number of items to skip before returning results.
             refresh_ttl: Whether to refresh TTLs for the returned items.
-                If `None`, uses the store's `TTLConfig.refresh_default` setting.
-                If `TTLConfig` is not provided or no TTL is specified, this argument is ignored.
+                If `None`, uses `TTLConfig.refresh_on_read`, which defaults to `True`.
+                This has no effect on items without a TTL.
 
         Returns:
             List of items matching the search criteria.
