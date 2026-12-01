@@ -101,6 +101,23 @@ pytestmark = pytest.mark.anyio
 logger = logging.getLogger(__name__)
 
 
+def test_state_reads_with_bound_thread_id() -> None:
+    graph = (
+        StateGraph(dict)
+        .add_node("echo", lambda state: state)
+        .add_edge(START, "echo")
+        .compile(checkpointer=InMemorySaver())
+        .with_config(configurable={"thread_id": "bound"})
+    )
+    override = RunnableConfig(configurable={"thread_id": "other"})
+    graph.invoke({"value": "first"})
+    graph.invoke({"value": "second"}, override)
+
+    for config, value in [(RunnableConfig(), "first"), (override, "second")]:
+        assert graph.get_state(config).values == {"value": value}
+        assert next(graph.get_state_history(config, limit=1)).values == {"value": value}
+
+
 def test_graph_validation() -> None:
     class State(TypedDict):
         hello: str

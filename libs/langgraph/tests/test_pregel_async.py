@@ -106,6 +106,25 @@ NEEDS_CONTEXTVARS = pytest.mark.skipif(
 )
 
 
+async def test_state_reads_with_bound_thread_id() -> None:
+    graph = (
+        StateGraph(dict)
+        .add_node("echo", lambda state: state)
+        .add_edge(START, "echo")
+        .compile(checkpointer=InMemorySaver())
+        .with_config(configurable={"thread_id": "bound"})
+    )
+    override = RunnableConfig(configurable={"thread_id": "other"})
+    await graph.ainvoke({"value": "first"})
+    await graph.ainvoke({"value": "second"}, override)
+
+    for config, value in [(RunnableConfig(), "first"), (override, "second")]:
+        assert (await graph.aget_state(config)).values == {"value": value}
+        assert [
+            state.values async for state in graph.aget_state_history(config, limit=1)
+        ] == [{"value": value}]
+
+
 async def test_checkpoint_errors() -> None:
     class FaultyGetCheckpointer(InMemorySaver):
         async def aget_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:

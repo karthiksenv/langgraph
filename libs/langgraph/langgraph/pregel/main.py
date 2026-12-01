@@ -1480,17 +1480,17 @@ class Pregel(
         self, config: RunnableConfig, *, subgraphs: bool = False
     ) -> StateSnapshot:
         """Get the current state of the graph."""
+        config = merge_configs(self.config, config) if self.config else config
         checkpointer = self._state_checkpointer(config)
 
         if subgraph := self._subgraph_for_namespace(config, checkpointer):
             pregel, subgraph_config = subgraph
             return pregel.get_state(subgraph_config, subgraphs=subgraphs)
 
-        config = merge_configs(self.config, config) if self.config else config
         config = self._own_checkpoint_config(config)
         thread_id = config[CONF][CONFIG_KEY_THREAD_ID]
         if not isinstance(thread_id, str):
-            config[CONF][CONFIG_KEY_THREAD_ID] = str(thread_id)
+            config = patch_configurable(config, {CONFIG_KEY_THREAD_ID: str(thread_id)})
 
         saved = checkpointer.get_tuple(config)
         return self._prepare_state_snapshot(
@@ -1505,17 +1505,17 @@ class Pregel(
         self, config: RunnableConfig, *, subgraphs: bool = False
     ) -> StateSnapshot:
         """Get the current state of the graph."""
+        config = merge_configs(self.config, config) if self.config else config
         checkpointer = self._state_checkpointer(config)
 
         if subgraph := self._subgraph_for_namespace(config, checkpointer):
             pregel, subgraph_config = subgraph
             return await pregel.aget_state(subgraph_config, subgraphs=subgraphs)
 
-        config = merge_configs(self.config, config) if self.config else config
         config = self._own_checkpoint_config(config)
         thread_id = config[CONF][CONFIG_KEY_THREAD_ID]
         if not isinstance(thread_id, str):
-            config[CONF][CONFIG_KEY_THREAD_ID] = str(thread_id)
+            config = patch_configurable(config, {CONFIG_KEY_THREAD_ID: str(thread_id)})
 
         saved = await checkpointer.aget_tuple(config)
         return await self._aprepare_state_snapshot(
@@ -1535,7 +1535,7 @@ class Pregel(
         limit: int | None = None,
     ) -> Iterator[StateSnapshot]:
         """Get the history of the state of the graph."""
-        config = ensure_config(config)
+        config = ensure_config(self.config, config)
         checkpointer = self._state_checkpointer(config)
 
         if subgraph := self._subgraph_for_namespace(config, checkpointer):
@@ -1545,16 +1545,13 @@ class Pregel(
             )
             return
 
-        config = merge_configs(
-            self.config,
+        config = patch_configurable(
             config,
             {
-                CONF: {
-                    CONFIG_KEY_CHECKPOINT_NS: config[CONF].get(
-                        CONFIG_KEY_CHECKPOINT_NS, ""
-                    ),
-                    CONFIG_KEY_THREAD_ID: str(config[CONF][CONFIG_KEY_THREAD_ID]),
-                }
+                CONFIG_KEY_CHECKPOINT_NS: config[CONF].get(
+                    CONFIG_KEY_CHECKPOINT_NS, ""
+                ),
+                CONFIG_KEY_THREAD_ID: str(config[CONF][CONFIG_KEY_THREAD_ID]),
             },
         )
         config = self._own_checkpoint_config(config)
@@ -1575,7 +1572,7 @@ class Pregel(
         limit: int | None = None,
     ) -> AsyncIterator[StateSnapshot]:
         """Asynchronously get the history of the state of the graph."""
-        config = ensure_config(config)
+        config = ensure_config(self.config, config)
         checkpointer = self._state_checkpointer(config)
 
         if subgraph := self._subgraph_for_namespace(config, checkpointer):
@@ -1586,16 +1583,13 @@ class Pregel(
                 yield state
             return
 
-        config = merge_configs(
-            self.config,
+        config = patch_configurable(
             config,
             {
-                CONF: {
-                    CONFIG_KEY_CHECKPOINT_NS: config[CONF].get(
-                        CONFIG_KEY_CHECKPOINT_NS, ""
-                    ),
-                    CONFIG_KEY_THREAD_ID: str(config[CONF][CONFIG_KEY_THREAD_ID]),
-                }
+                CONFIG_KEY_CHECKPOINT_NS: config[CONF].get(
+                    CONFIG_KEY_CHECKPOINT_NS, ""
+                ),
+                CONFIG_KEY_THREAD_ID: str(config[CONF][CONFIG_KEY_THREAD_ID]),
             },
         )
         config = self._own_checkpoint_config(config)
